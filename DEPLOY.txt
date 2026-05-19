@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Economic Forum</title>
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#0a0e1a;--bg2:#111827;--bg3:#1a2235;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.14);
+  --text:#e8eaf0;--text2:#8892a4;--text3:#4a5568;
+  --accent:#3b82f6;--accent2:#60a5fa;
+  --green:#10b981;--red:#ef4444;--amber:#f59e0b;--purple:#8b5cf6;
+  --font:'IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font);background:var(--bg);color:var(--text)}
+
+.screen{display:none;position:fixed;inset:0;z-index:300;align-items:center;justify-content:center;flex-direction:column}
+.screen.active{display:flex}
+
+/* ── LOBBY ── */
+#lobbyScreen{background:radial-gradient(ellipse at 50% 0%,#1a2a4a,#0a0e1a)}
+.lobby-wrap{width:92%;max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lobby-left{display:flex;flex-direction:column;gap:14px}
+.mef-badge{font-family:var(--mono);font-size:10px;letter-spacing:.25em;color:var(--accent2);text-transform:uppercase}
+.mef-h1{font-size:34px;font-weight:600;letter-spacing:-.02em}
+.mef-sub{font-size:13px;color:var(--text2);line-height:1.6}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px 20px}
+.card-title{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.form-label{font-size:11px;color:var(--text2)}
+.form-input,.form-select{background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text);font-size:13px;padding:8px 10px;font-family:var(--font);width:100%}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:13px;font-family:var(--font);font-weight:500;cursor:pointer;transition:opacity .15s;width:100%}
+.btn:hover{opacity:.85}
+.btn-ghost{background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:7px;padding:8px 16px;font-size:12px;font-family:var(--font);cursor:pointer;transition:all .15s;width:100%}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent2)}
+.btn-sm{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-family:var(--font);cursor:pointer}
+.btn-sm:hover{opacity:.85}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3);border-radius:6px;padding:5px 12px;font-size:11px;font-family:var(--font);cursor:pointer}
+.btn-success{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3);border-radius:6px;padding:5px 12px;font-size:11px;font-family:var(--font);cursor:pointer}
+.divider{display:flex;align-items:center;gap:10px;color:var(--text3);font-size:11px}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.room-code-display{font-family:var(--mono);font-size:28px;font-weight:500;color:var(--accent2);letter-spacing:.15em;text-align:center;padding:12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border2)}
+.player-list{display:flex;flex-direction:column;gap:6px}
+.player-row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border)}
+.player-flag{font-size:18px}
+.player-name{font-size:13px;flex:1}
+.player-status{font-size:10px;font-family:var(--mono)}
+.country-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-height:260px;overflow-y:auto}
+.country-grid::-webkit-scrollbar{width:3px}
+.country-grid::-webkit-scrollbar-thumb{background:var(--border2)}
+.ctile{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px 4px;cursor:pointer;text-align:center;transition:all .12s}
+.ctile:hover{border-color:var(--accent);background:rgba(59,130,246,.1)}
+.ctile.selected{border-color:var(--accent);background:rgba(59,130,246,.18)}
+.ctile.taken{opacity:.3;pointer-events:none}
+.ctile .tf{font-size:18px}
+.ctile .tn{font-size:9px;color:var(--text2);margin-top:3px;line-height:1.2}
+.lobby-right{display:flex;flex-direction:column;gap:14px}
+.msg-log{max-height:140px;overflow-y:auto;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.msg-log::-webkit-scrollbar{width:3px}
+.msg-log::-webkit-scrollbar-thumb{background:var(--border2)}
+.msg-entry{padding:4px 0;border-bottom:1px solid var(--border);color:var(--text2)}
+.msg-entry.system{color:var(--text3)}
+.msg-entry strong{color:var(--text)}
+.msg-input-row{display:flex;gap:6px;margin-top:8px}
+.msg-input-row input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:6px 8px;font-family:var(--font)}
+
+/* ── WAITING ── */
+#waitingScreen{background:var(--bg)}
+.wait-box{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:36px 48px;text-align:center;max-width:400px}
+.wait-spinner{width:32px;height:32px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── NEGOTIATION MODAL ── */
+.neg-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;align-items:center;justify-content:center}
+.neg-modal.active{display:flex}
+.neg-box{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:26px 30px;max-width:460px;width:92%}
+.neg-title{font-size:15px;font-weight:600;margin-bottom:6px}
+.neg-sub{font-size:11px;color:var(--text2);margin-bottom:16px;line-height:1.6}
+.neg-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px}
+.neg-row label{color:var(--text2);width:130px;flex-shrink:0}
+.neg-btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+
+/* ── GAME APP ── */
+#gameApp{display:none;position:fixed;inset:0;grid-template-columns:220px 1fr 240px;grid-template-rows:50px 3px 1fr}
+#gameApp.visible{display:grid}
+.topbar{grid-column:1/-1;grid-row:1;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb-logo{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--accent2);text-transform:uppercase}
+.tb-div{width:1px;height:18px;background:var(--border)}
+.tb-flag{font-size:20px}
+.tb-name{font-size:13px;font-weight:500}
+.q-badge{background:rgba(59,130,246,.15);color:var(--accent2);border:1px solid rgba(59,130,246,.3);font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:5px}
+.spacer{flex:1}
+.score-label{font-size:11px;color:var(--text2)}
+.score-val{font-size:13px;font-weight:500;font-family:var(--mono)}
+.score-val.pos{color:var(--green)}.score-val.neg{color:var(--red)}
+.ready-badge{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3);font-size:10px;padding:2px 8px;border-radius:5px;font-family:var(--mono)}
+.waiting-badge{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3);font-size:10px;padding:2px 8px;border-radius:5px;font-family:var(--mono)}
+.turn-bar{grid-column:1/-1;grid-row:2;height:3px;background:var(--bg3)}
+.turn-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--purple));transition:width .4s}
+
+/* ── SIDEBAR LEFT ── */
+.sidebar-left{grid-row:3;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-section{padding:10px 14px;border-bottom:1px solid var(--border)}
+.sb-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:7px}
+.sb-select{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 7px;font-family:var(--font)}
+.lb-list{flex:1;overflow-y:auto}
+.lb-list::-webkit-scrollbar{width:3px}
+.lb-list::-webkit-scrollbar-thumb{background:var(--border2)}
+.lb-row{display:flex;align-items:center;gap:5px;padding:6px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+.lb-row:hover{background:var(--bg3)}
+.lb-row.you{background:rgba(59,130,246,.07)}
+.lb-rank{font-size:10px;color:var(--text3);width:14px;font-family:var(--mono)}
+.lb-flag{font-size:14px;width:18px}
+.lb-name{font-size:11px;flex:1}
+.lb-pct{font-size:10px;font-family:var(--mono);font-weight:500}
+.lb-pct.pos{color:var(--green)}.lb-pct.neg{color:var(--red)}
+
+/* ── MAIN ── */
+.main{grid-row:3;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--bg)}
+.main::-webkit-scrollbar{width:4px}
+.main::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── SIDEBAR RIGHT — CHAT + PLAYERS ── */
+.sidebar-right{grid-row:3;background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.players-panel{padding:10px 14px;border-bottom:1px solid var(--border)}
+.player-chip{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);font-size:11px}
+.player-chip:last-child{border:none}
+.player-chip .pc-flag{font-size:14px}
+.player-chip .pc-name{flex:1}
+.player-chip .pc-ready{font-size:10px;font-family:var(--mono)}
+.chat-area{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.chat-area::-webkit-scrollbar{width:3px}
+.chat-area::-webkit-scrollbar-thumb{background:var(--border2)}
+.chat-msg{font-size:11px;color:var(--text2);line-height:1.5}
+.chat-msg strong{color:var(--text)}
+.chat-msg.system{color:var(--text3);font-style:italic}
+.chat-input-row{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:6px}
+.chat-input-row input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:6px 8px;font-family:var(--font)}
+
+/* ── TABS ── */
+.tab-row{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);font-size:11px;font-family:var(--font);padding:5px 12px 7px;cursor:pointer;transition:all .15s;margin-bottom:-1px}
+.tab.active{color:var(--accent2);border-bottom-color:var(--accent)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+
+/* ── METRICS ── */
+.metrics-row{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.mc{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px}
+.mc-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.mc-val{font-size:14px;font-weight:500;font-family:var(--mono)}
+.mc-ch{font-size:9px;margin-top:2px;font-family:var(--mono)}
+.mc-ch.pos{color:var(--green)}.mc-ch.neg{color:var(--red)}
+
+/* ── SLIDERS ── */
+.sl-row{margin-bottom:12px}
+.sl-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:5px}
+.sl-label span{color:var(--text);font-family:var(--mono);font-weight:500}
+input[type=range]{width:100%;-webkit-appearance:none;height:3px;border-radius:2px;background:var(--bg3);outline:none;border:1px solid var(--border2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--bg2)}
+.sl-note{font-size:9px;color:var(--text3);margin-top:3px;line-height:1.5}
+
+/* ── TABLES ── */
+.dtable{width:100%;border-collapse:collapse;font-size:11px}
+.dtable th{text-align:left;color:var(--text3);font-weight:400;padding:4px 0;border-bottom:1px solid var(--border);font-size:9px;text-transform:uppercase;letter-spacing:.07em}
+.dtable td{padding:6px 0;border-bottom:1px solid var(--border);color:var(--text2)}
+.dtable td:last-child{text-align:right;color:var(--text);font-family:var(--mono)}
+.dtable tr:last-child td{border:none}
+
+/* ── COMMODITIES ── */
+.comm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.comm-card{border-radius:9px;padding:10px;border:1px solid var(--border);position:relative}
+.comm-card.energy{background:rgba(245,158,11,.07);border-color:rgba(245,158,11,.2)}
+.comm-card.food{background:rgba(16,185,129,.07);border-color:rgba(16,185,129,.2)}
+.comm-card.industrial{background:rgba(139,92,246,.07);border-color:rgba(139,92,246,.2)}
+.comm-card.tech{background:rgba(59,130,246,.07);border-color:rgba(59,130,246,.2)}
+.comm-icon{font-size:18px;margin-bottom:5px}
+.comm-name{font-size:10px;font-weight:500;margin-bottom:2px}
+.comm-price{font-size:14px;font-weight:500;font-family:var(--mono)}
+.comm-stock{font-size:9px;color:var(--text2);margin-top:2px}
+.comm-trend{position:absolute;top:8px;right:8px;font-size:9px;font-family:var(--mono)}
+.comm-trend.up{color:var(--green)}.comm-trend.down{color:var(--red)}
+
+/* ── MARKET ── */
+.market-offer{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.offer-flag{font-size:16px}
+.offer-info{flex:1}
+.offer-title{font-size:11px;font-weight:500}
+.offer-detail{font-size:10px;color:var(--text2)}
+.offer-price{font-family:var(--mono);font-size:11px;font-weight:500}
+.offer-form{background:var(--bg3);border:1px solid var(--border2);border-radius:9px;padding:12px}
+.form-row-inline{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.form-group-sm{display:flex;flex-direction:column;gap:3px}
+.form-label-sm{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em}
+.form-input-sm{background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 8px;font-family:var(--font);width:100px}
+.form-select-sm{background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 8px;font-family:var(--font)}
+
+/* ── CHART ── */
+.hchart{height:120px;position:relative}
+
+/* ── DEBT BAR ── */
+.debt-bar-bg{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-top:4px}
+.debt-bar-fill{height:100%;border-radius:3px;transition:width .4s}
+
+/* ── NOTICE ── */
+.notice{background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--accent2)}
+.notice-warning{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--amber)}
+
+/* ── END ── */
+#endScreen{background:rgba(10,14,26,.95)}
+.end-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:32px 44px;max-width:500px;text-align:center}
+.end-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:14px 0}
+.end-place{background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:12px 8px;text-align:center}
+.end-place.gold{border-color:var(--amber);background:rgba(245,158,11,.08)}
+</style>
+</head>
+<body>
+
+<!-- ══════════ LOBBY ══════════ -->
+<div class="screen active" id="lobbyScreen">
+<div class="lobby-wrap">
+  <div class="lobby-left">
+    <div>
+      <div class="mef-badge">Online Multiplayer · 2025 Data</div>
+      <div class="mef-h1" style="margin:6px 0">Model Economic Forum</div>
+      <div class="mef-sub">2–4 players online. Pick a G20 nation, set economic policy, trade commodities, negotiate deals. 10 turns. Highest GDP/cap growth wins.</div>
+    </div>
+
+    <div class="card" id="joinCreateCard">
+      <div class="card-title">Join or create a room</div>
+      <div class="form-group">
+        <div class="form-label">Your name</div>
+        <input type="text" class="form-input" id="playerName" placeholder="Enter your name…" maxlength="20">
+      </div>
+      <button class="btn" onclick="createRoom()" style="margin-bottom:8px">Create new room</button>
+      <div class="divider">or join existing</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input type="text" class="form-input" id="joinCode" placeholder="Room code e.g. A1B2C3" style="text-transform:uppercase" maxlength="6">
+        <button class="btn" style="width:auto;white-space:nowrap" onclick="joinRoom()">Join →</button>
+      </div>
+      <div id="lobbyError" style="font-size:11px;color:var(--red);margin-top:8px;display:none"></div>
+    </div>
+
+    <!-- Country select (shown after joining) -->
+    <div class="card" id="countryCard" style="display:none">
+      <div class="card-title">Pick your nation</div>
+      <div class="country-grid" id="countryGrid"></div>
+    </div>
+
+    <!-- Room info + start (shown after joining) -->
+    <div class="card" id="roomCard" style="display:none">
+      <div class="card-title">Room code — share with friends</div>
+      <div class="room-code-display" id="roomCodeDisplay">——</div>
+      <div style="margin-top:10px;font-size:11px;color:var(--text2)">Players in room:</div>
+      <div class="player-list" id="lobbyPlayerList" style="margin-top:8px"></div>
+      <button class="btn" id="startBtn" onclick="startGame()" style="margin-top:12px;display:none">Start game →</button>
+      <div id="startNote" style="font-size:10px;color:var(--text3);margin-top:6px;text-align:center">Waiting for host to start…</div>
+    </div>
+  </div>
+
+  <div class="lobby-right">
+    <div class="card" style="flex:1;display:flex;flex-direction:column">
+      <div class="card-title">Lobby chat</div>
+      <div class="msg-log" id="lobbyChat" style="flex:1"></div>
+      <div class="msg-input-row" id="lobbyChatInput" style="display:none">
+        <input type="text" placeholder="Say something…" id="lobbyChatText" maxlength="200" onkeydown="if(event.key==='Enter')sendLobbyChat()">
+        <button class="btn-sm" onclick="sendLobbyChat()">Send</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">How to play</div>
+      <div style="font-size:11px;color:var(--text2);line-height:1.8">
+        <div>1. Create a room → share the code with friends</div>
+        <div>2. Everyone picks a different G20 country</div>
+        <div>3. Host clicks "Start game"</div>
+        <div>4. Each turn: set policy → trade commodities → end turn</div>
+        <div>5. All players end their turn simultaneously</div>
+        <div>6. After 10 turns, highest GDP/cap growth wins 🏆</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════ WAITING ══════════ -->
+<div class="screen" id="waitingScreen">
+  <div class="wait-box">
+    <div class="wait-spinner"></div>
+    <div style="font-size:16px;font-weight:500;margin-bottom:8px" id="waitTitle">Waiting for other players…</div>
+    <div style="font-size:12px;color:var(--text2)" id="waitSub">All players must end their turn before the simulation advances.</div>
+    <div style="margin-top:16px;font-size:11px;color:var(--text3)" id="waitReadyList"></div>
+  </div>
+</div>
+
+<!-- ══════════ NEGOTIATION MODAL ══════════ -->
+<div class="neg-modal" id="negModal">
+  <div class="neg-box">
+    <div class="neg-title" id="negTitle">Trade Negotiation</div>
+    <div class="neg-sub" id="negSub"></div>
+    <div class="neg-row"><label>Commodity</label><span id="negComm" style="font-weight:500"></span></div>
+    <div class="neg-row"><label>Market price</label><span id="negBase" style="font-family:var(--mono)"></span></div>
+    <div class="neg-row"><label>Offer price (per unit)</label><input type="number" class="form-input" id="negPrice" style="flex:1"></div>
+    <div class="neg-row"><label>Volume (units)</label><input type="number" class="form-input" id="negVol" style="flex:1" min="1"></div>
+    <div id="negTotal" style="font-size:11px;color:var(--text2);margin-top:-4px;margin-bottom:4px"></div>
+    <div class="neg-btns">
+      <button class="btn-ghost" style="width:auto" onclick="closeNeg()">Cancel</button>
+      <button class="btn-success" onclick="sendProposal()">Send proposal →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ INCOMING PROPOSAL MODAL ══════════ -->
+<div class="neg-modal" id="proposalModal">
+  <div class="neg-box">
+    <div class="neg-title">Incoming trade proposal</div>
+    <div class="neg-sub" id="propSub"></div>
+    <div id="propDetails" style="font-size:12px;color:var(--text2);line-height:2;margin-bottom:14px"></div>
+    <div class="neg-btns">
+      <button class="btn-danger" onclick="rejectProposal()">✗ Reject</button>
+      <button class="btn-success" onclick="acceptProposal()">✓ Accept deal</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ GAME APP ══════════ -->
+<div id="gameApp">
+  <div class="topbar">
+    <span class="tb-logo">MEF</span>
+    <div class="tb-div"></div>
+    <span class="tb-flag" id="topFlag">🌐</span>
+    <span class="tb-name" id="topName">—</span>
+    <span class="q-badge" id="topQ">Q1 2025</span>
+    <div class="spacer"></div>
+    <span class="score-label">GDP/cap&nbsp;</span>
+    <span class="score-val" id="topScore">+0.0%</span>
+    <div class="tb-div"></div>
+    <span id="myReadyBadge" style="display:none" class="ready-badge">✓ Ready</span>
+    <button class="btn-sm" id="endTurnBtn" onclick="submitTurn()">End turn →</button>
+  </div>
+  <div class="turn-bar"><div class="turn-fill" id="turnFill" style="width:0%"></div></div>
+
+  <div class="sidebar-left">
+    <div class="sb-section">
+      <div class="sb-label">View nation</div>
+      <select class="sb-select" id="viewSel" onchange="switchView(this.value)"></select>
+    </div>
+    <div class="sb-section" style="padding:8px 14px 6px"><div class="sb-label">Leaderboard</div></div>
+    <div class="lb-list" id="lbList"></div>
+  </div>
+
+  <div class="main" id="mainPanel"></div>
+
+  <div class="sidebar-right">
+    <div class="players-panel">
+      <div class="sb-label">Players this turn</div>
+      <div id="playerChips"></div>
+    </div>
+    <div style="padding:8px 14px 4px;border-bottom:1px solid var(--border)"><div class="sb-label">Chat</div></div>
+    <div class="chat-area" id="gameChat"></div>
+    <div class="chat-input-row">
+      <input type="text" id="gameChatText" placeholder="Message…" maxlength="200" onkeydown="if(event.key==='Enter')sendGameChat()">
+      <button class="btn-sm" onclick="sendGameChat()">→</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ END ══════════ -->
+<div class="screen" id="endScreen">
+  <div class="end-box">
+    <div style="font-size:34px;margin-bottom:10px">🏆</div>
+    <div style="font-size:20px;font-weight:600;margin-bottom:6px" id="endTitle">Simulation complete</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Final real GDP per capita growth — 10 turns</div>
+    <div class="end-grid" id="endGrid"></div>
+    <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:18px" id="endBody"></div>
+    <button class="btn" onclick="location.reload()">Play again</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════════
+const G20 = [
+  {id:'us',name:'United States',flag:'🇺🇸',resources:{energy:8,food:7,industrial:9,tech:10}},
+  {id:'cn',name:'China',flag:'🇨🇳',resources:{energy:5,food:6,industrial:10,tech:8}},
+  {id:'de',name:'Germany',flag:'🇩🇪',resources:{energy:3,food:5,industrial:9,tech:8}},
+  {id:'jp',name:'Japan',flag:'🇯🇵',resources:{energy:2,food:4,industrial:8,tech:10}},
+  {id:'in',name:'India',flag:'🇮🇳',resources:{energy:4,food:8,industrial:6,tech:7}},
+  {id:'uk',name:'United Kingdom',flag:'🇬🇧',resources:{energy:4,food:4,industrial:6,tech:8}},
+  {id:'fr',name:'France',flag:'🇫🇷',resources:{energy:5,food:8,industrial:7,tech:7}},
+  {id:'br',name:'Brazil',flag:'🇧🇷',resources:{energy:6,food:10,industrial:5,tech:4}},
+  {id:'it',name:'Italy',flag:'🇮🇹',resources:{energy:3,food:7,industrial:7,tech:6}},
+  {id:'ca',name:'Canada',flag:'🇨🇦',resources:{energy:9,food:8,industrial:6,tech:7}},
+  {id:'ru',name:'Russia',flag:'🇷🇺',resources:{energy:10,food:7,industrial:6,tech:4}},
+  {id:'kr',name:'South Korea',flag:'🇰🇷',resources:{energy:2,food:4,industrial:9,tech:9}},
+  {id:'au',name:'Australia',flag:'🇦🇺',resources:{energy:8,food:7,industrial:8,tech:6}},
+  {id:'mx',name:'Mexico',flag:'🇲🇽',resources:{energy:7,food:7,industrial:6,tech:4}},
+  {id:'id',name:'Indonesia',flag:'🇮🇩',resources:{energy:6,food:9,industrial:5,tech:3}},
+  {id:'tr',name:'Turkey',flag:'🇹🇷',resources:{energy:3,food:6,industrial:6,tech:4}},
+  {id:'sa',name:'Saudi Arabia',flag:'🇸🇦',resources:{energy:10,food:2,industrial:4,tech:3}},
+  {id:'ar',name:'Argentina',flag:'🇦🇷',resources:{energy:5,food:9,industrial:4,tech:3}},
+  {id:'za',name:'South Africa',flag:'🇿🇦',resources:{energy:4,food:5,industrial:7,tech:3}},
+  {id:'eu',name:'European Union',flag:'🇪🇺',resources:{energy:4,food:6,industrial:8,tech:8}},
+];
+
+const COMMODITIES = [
+  {id:'energy',name:'Energy',icon:'⚡',unit:'barrel eq.',cls:'energy',basePrice:85},
+  {id:'food',name:'Food',icon:'🌾',unit:'tonne',cls:'food',basePrice:320},
+  {id:'industrial',name:'Industrial',icon:'⚙️',unit:'metric ton',cls:'industrial',basePrice:1200},
+  {id:'tech',name:'Technology',icon:'💡',unit:'unit',cls:'tech',basePrice:4500},
+];
+
+// ════════════════════════════════════════════
+// SOCKET + STATE
+// ════════════════════════════════════════════
+const socket = io();
+let mySocketId = null;
+let roomCode = null;
+let isHost = false;
+let gameState = null;
+let viewId = null;
+let activeChart = null;
+let myPolicy = {};
+let myTradeBoost = 0;
+let negOffer = null;
+let incomingProposal = null;
+
+// ════════════════════════════════════════════
+// SOCKET EVENTS
+// ════════════════════════════════════════════
+socket.on('connect', () => { mySocketId = socket.id; });
+
+socket.on('stateUpdate', (state) => {
+  gameState = state;
+  if (state.phase === 'playing') {
+    showGame();
+    renderAll();
+  } else if (state.phase === 'ended') {
+    showEndScreen();
+  } else {
+    renderLobby();
+  }
+});
+
+socket.on('gameStarted', () => {
+  showGame();
+});
+
+socket.on('chat', (msg) => {
+  appendChat(msg, '#lobbyChat');
+  appendChat(msg, '#gameChat');
+});
+
+socket.on('playerReady', ({ name }) => {
+  appendSystemChat(`${name} submitted their turn.`, '#gameChat');
+  if (gameState) renderPlayerChips();
+});
+
+socket.on('turnAdvanced', ({ turn }) => {
+  appendSystemChat(`⚙ Turn ${turn-1} complete. Turn ${turn} begins!`, '#gameChat');
+  document.getElementById('myReadyBadge').style.display = 'none';
+  document.getElementById('endTurnBtn').style.display = '';
+  myPolicy = {};
+  myTradeBoost = 0;
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+});
+
+socket.on('tradeProposal', (proposal) => {
+  incomingProposal = proposal;
+  const buyer = G20.find(c => c.id === proposal.buyerCountryId);
+  const cm = COMMODITIES.find(c => c.id === proposal.comm);
+  document.getElementById('propSub').textContent = `${buyer?.flag||''} ${proposal.buyerName} wants to buy ${cm?.icon} ${cm?.name} from you.`;
+  document.getElementById('propDetails').innerHTML = `
+    Volume: <strong>${proposal.proposedVolume} units</strong><br>
+    Their offered price: <strong style="font-family:var(--mono)">$${proposal.proposedPrice.toLocaleString()}/unit</strong><br>
+    Market price: <strong style="font-family:var(--mono)">$${Math.round(proposal.marketPrice).toLocaleString()}/unit</strong><br>
+    Total value: <strong style="font-family:var(--mono)">$${(proposal.proposedPrice*proposal.proposedVolume).toFixed(1)}B</strong>
+  `;
+  document.getElementById('proposalModal').classList.add('active');
+});
+
+socket.on('tradeAccepted', () => {
+  closeNeg();
+  appendSystemChat('✓ Trade deal accepted!', '#gameChat');
+});
+
+socket.on('tradeRejected', ({ reason }) => {
+  closeNeg();
+  appendSystemChat('✗ Trade proposal rejected.' + (reason ? ' ' + reason : ''), '#gameChat');
+});
+
+socket.on('gameEnded', () => {
+  showEndScreen();
+});
+
+// ════════════════════════════════════════════
+// LOBBY ACTIONS
+// ════════════════════════════════════════════
+function showError(msg) {
+  const el = document.getElementById('lobbyError');
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 4000);
+}
+
+function createRoom() {
+  const name = document.getElementById('playerName').value.trim();
+  if (!name) { showError('Enter your name first.'); return; }
+  socket.emit('createRoom', { name }, (res) => {
+    if (!res.success) { showError(res.error); return; }
+    roomCode = res.code;
+    isHost = true;
+    mySocketId = res.playerId;
+    showLobbyRoom();
+  });
+}
+
+function joinRoom() {
+  const name = document.getElementById('playerName').value.trim();
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (!name) { showError('Enter your name first.'); return; }
+  if (!code) { showError('Enter a room code.'); return; }
+  socket.emit('joinRoom', { code, name }, (res) => {
+    if (!res.success) { showError(res.error); return; }
+    roomCode = res.code;
+    isHost = false;
+    mySocketId = res.playerId;
+    showLobbyRoom();
+  });
+}
+
+function showLobbyRoom() {
+  document.getElementById('joinCreateCard').style.display = 'none';
+  document.getElementById('countryCard').style.display = 'block';
+  document.getElementById('roomCard').style.display = 'block';
+  document.getElementById('lobbyChatInput').style.display = 'flex';
+  document.getElementById('roomCodeDisplay').textContent = roomCode;
+  if (isHost) {
+    document.getElementById('startBtn').style.display = 'block';
+    document.getElementById('startNote').style.display = 'none';
+  }
+  buildCountryGrid();
+}
+
+function buildCountryGrid() {
+  const grid = document.getElementById('countryGrid');
+  grid.innerHTML = G20.map(c =>
+    `<div class="ctile" data-id="${c.id}" onclick="selectCountry('${c.id}')">
+      <div class="tf">${c.flag}</div><div class="tn">${c.name.split(' ')[0]}</div>
+    </div>`
+  ).join('');
+}
+
+function selectCountry(id) {
+  socket.emit('selectCountry', { countryId: id });
+}
+
+function renderLobby() {
+  if (!gameState) return;
+  const taken = gameState.players.map(p => p.countryId).filter(Boolean);
+  document.querySelectorAll('#countryGrid .ctile').forEach(el => {
+    const id = el.dataset.id;
+    const myPlayer = gameState.players.find(p => p.socketId === mySocketId);
+    const isMine = myPlayer && myPlayer.countryId === id;
+    const isTaken = taken.includes(id) && !isMine;
+    el.classList.toggle('taken', isTaken);
+    el.classList.toggle('selected', isMine);
+  });
+  const list = document.getElementById('lobbyPlayerList');
+  list.innerHTML = gameState.players.map(p => {
+    const c = G20.find(x => x.id === p.countryId);
+    return `<div class="player-row">
+      <span class="player-flag">${c ? c.flag : '—'}</span>
+      <span class="player-name">${p.name}${p.socketId===mySocketId?' (you)':''}</span>
+      <span class="player-status" style="color:${c?'var(--green)':'var(--text3)'}">${c?c.name:'picking…'}</span>
+    </div>`;
+  }).join('');
+}
+
+function startGame() {
+  socket.emit('startGame', {}, (res) => {
+    if (!res.success) { showError(res.error); return; }
+  });
+}
+
+function sendLobbyChat() {
+  const input = document.getElementById('lobbyChatText');
+  const text = input.value.trim();
+  if (!text) return;
+  socket.emit('chat', { text });
+  input.value = '';
+}
+
+function appendChat(msg, selector) {
+  const el = document.querySelector(selector);
+  if (!el) return;
+  const div = document.createElement('div');
+  div.className = 'chat-msg' + (msg.system ? ' system' : '');
+  div.innerHTML = msg.system ? msg.text : `<strong>${msg.name}:</strong> ${msg.text}`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function appendSystemChat(text, selector) {
+  appendChat({ name: 'System', text, system: true }, selector);
+}
+
+// ════════════════════════════════════════════
+// GAME SCREEN
+// ════════════════════════════════════════════
+function showGame() {
+  document.getElementById('lobbyScreen').classList.remove('active');
+  document.getElementById('gameApp').classList.add('visible');
+  const me = myPlayer();
+  if (me && me.countryId && !viewId) viewId = me.countryId;
+  buildViewSel();
+}
+
+function myPlayer() {
+  if (!gameState) return null;
+  return gameState.players.find(p => p.socketId === mySocketId);
+}
+
+function getC(id) {
+  return gameState ? gameState.countries.find(c => c.id === id) : null;
+}
+
+function getOrig(id) {
+  return G20.find(c => c.id === id);
+}
+
+function renderAll() {
+  if (!gameState) return;
+  updateTopbar();
+  renderLeaderboard();
+  renderPlayerChips();
+  renderMain();
+}
+
+function updateTopbar() {
+  const me = myPlayer();
+  if (!me) return;
+  const c = getC(me.countryId);
+  if (!c) return;
+  document.getElementById('topFlag').textContent = c.flag;
+  document.getElementById('topName').textContent = me.name + ' · ' + c.name;
+  const y = 2025 + Math.floor((gameState.turn - 1) / 4);
+  const q = ((gameState.turn - 1) % 4) + 1;
+  document.getElementById('topQ').textContent = `Q${q} ${y}`;
+  const pct = ((c.gdpCap - me.gdpCapStart) / me.gdpCapStart * 100).toFixed(1);
+  const el = document.getElementById('topScore');
+  el.textContent = (pct >= 0 ? '+' : '') + pct + '%';
+  el.className = 'score-val ' + (pct >= 0 ? 'pos' : 'neg');
+  document.getElementById('turnFill').style.width = (gameState.turn / gameState.maxTurns * 100) + '%';
+}
+
+function buildViewSel() {
+  const sel = document.getElementById('viewSel');
+  if (!gameState) return;
+  sel.innerHTML = '';
+  gameState.countries.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.id;
+    o.textContent = c.flag + ' ' + c.name;
+    if (c.id === viewId) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function switchView(id) {
+  viewId = id;
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+  renderMain();
+}
+
+function renderLeaderboard() {
+  const sorted = [...gameState.players].sort((a, b) => {
+    const ac = getC(a.countryId), bc = getC(b.countryId);
+    if (!ac || !bc) return 0;
+    return ((bc.gdpCap - b.gdpCapStart) / b.gdpCapStart) - ((ac.gdpCap - a.gdpCapStart) / a.gdpCapStart);
+  });
+  const el = document.getElementById('lbList');
+  el.innerHTML = '';
+  sorted.forEach((p, i) => {
+    const c = getC(p.countryId);
+    if (!c) return;
+    const pct = ((c.gdpCap - p.gdpCapStart) / p.gdpCapStart * 100).toFixed(1);
+    const isMe = p.socketId === mySocketId;
+    const row = document.createElement('div');
+    row.className = 'lb-row' + (isMe ? ' you' : '');
+    row.innerHTML = `<span class="lb-rank">${i+1}</span><span class="lb-flag">${c.flag}</span><span class="lb-name" style="${isMe?'font-weight:500':''}">${p.name}</span><span class="lb-pct ${pct>=0?'pos':'neg'}">${pct>=0?'+':''}${pct}%</span>`;
+    row.onclick = () => { viewId = c.id; document.getElementById('viewSel').value = c.id; if(activeChart){activeChart.destroy();activeChart=null;} renderMain(); };
+    el.appendChild(row);
+  });
+}
+
+function renderPlayerChips() {
+  const el = document.getElementById('playerChips');
+  if (!gameState) return;
+  el.innerHTML = gameState.players.map(p => {
+    const c = getC(p.countryId);
+    const isMe = p.socketId === mySocketId;
+    return `<div class="player-chip">
+      <span class="pc-flag">${c?c.flag:'—'}</span>
+      <span class="pc-name" style="${isMe?'font-weight:500':''}">${p.name}${isMe?' (you)':''}</span>
+      <span class="pc-ready" style="color:${p.ready?'var(--green)':'var(--text3)'}">${p.ready?'✓ ready':'…'}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── MAIN PANEL ──
+function renderMain() {
+  if (!gameState || !viewId) return;
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+  const c = getC(viewId);
+  if (!c) return;
+  const me = myPlayer();
+  const origBase = getOrig(c.id);
+  const viewPlayer = gameState.players.find(p => p.countryId === viewId);
+  const isMyCountry = viewId === me.countryId;
+  const gdpG = ((c.gdp - origBase.resources.energy * 0 + 0) / 1 * 0).toFixed(1); // placeholder
+  const startCap = viewPlayer ? viewPlayer.gdpCapStart : c._history?.[0] || c.gdpCap;
+  const capG = ((c.gdpCap - startCap) / startCap * 100).toFixed(1);
+
+  const mp = document.getElementById('mainPanel');
+  mp.innerHTML = `
+  ${isMyCountry ? `<div class="notice">⚡ Your nation — set policy and trade below, then click "End turn".</div>` : ''}
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <span style="font-size:32px">${c.flag}</span>
+      <div>
+        <div style="font-size:18px;font-weight:600">${c.name}</div>
+        <div style="font-size:11px;color:var(--text2)">${viewPlayer ? viewPlayer.name + ' · Human' : 'AI-controlled'} · ${c.currency}${viewPlayer ? ' · Budget: $' + viewPlayer.money.toFixed(0) + 'B' : ''}</div>
+      </div>
+      ${isMyCountry?'<div style="margin-left:auto;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);color:var(--accent2);font-size:10px;padding:3px 9px;border-radius:5px;font-family:var(--mono)">YOUR NATION</div>':''}
+    </div>
+    <div class="metrics-row" style="grid-template-columns:repeat(7,1fr)">
+      ${mc('GDP','$'+(c.gdp/1000).toFixed(1)+'T',null)}
+      ${mc('GDP/capita','$'+Math.round(c.gdpCap).toLocaleString(),capG+'%')}
+      ${mc('Growth',c.growth.toFixed(1)+'%',null,c.growth<0?'var(--red)':c.growth>4?'var(--green)':'var(--text)')}
+      ${mc('Inflation',c.inflation.toFixed(1)+'%',null,c.inflation>8?'var(--red)':c.inflation<1?'var(--amber)':'var(--green)')}
+      ${mc('Unemployment',(c.unemployment||0).toFixed(1)+'%',null,c.unemployment>15?'var(--red)':c.unemployment>8?'var(--amber)':'var(--green)')}
+      ${mc('Credit',c.creditLabel||'—',null,c.creditRating>=9?'var(--green)':c.creditRating>=7?'var(--amber)':'var(--red)')}
+      ${mc('FX Strength',Math.round(c.currencyStrength||100),null,c.currencyStrength<60?'var(--red)':c.currencyStrength<80?'var(--amber)':'var(--green)')}
+    </div>
+  </div>
+
+  <div class="card" style="padding:14px 18px 0">
+    <div class="tab-row">
+      <button class="tab active" id="tab-overview" onclick="switchTab('overview')">Overview</button>
+      <button class="tab" id="tab-economics" onclick="switchTab('economics')">Economics</button>
+      <button class="tab" id="tab-policy" onclick="switchTab('policy')">Policy</button>
+      <button class="tab" id="tab-commodities" onclick="switchTab('commodities')">Commodities</button>
+      <button class="tab" id="tab-market" onclick="switchTab('market')">Trade Market</button>
+      <button class="tab" id="tab-log" onclick="switchTab('log')">Event log</button>
+    </div>
+    <div style="padding-bottom:14px">
+      <div class="tab-panel active" id="panel-overview">${renderOverview(c,viewPlayer,isMyCountry)}</div>
+      <div class="tab-panel" id="panel-economics">${renderEconomics(c,viewPlayer)}</div>
+      <div class="tab-panel" id="panel-policy">${renderPolicy(c,isMyCountry)}</div>
+      <div class="tab-panel" id="panel-commodities">${renderCommodities(c,viewPlayer,isMyCountry)}</div>
+      <div class="tab-panel" id="panel-market">${renderMarket(isMyCountry)}</div>
+      <div class="tab-panel" id="panel-log">${renderLog()}</div>
+    </div>
+  </div>`;
+
+  setTimeout(() => buildChart(c, viewPlayer), 40);
+}
+
+function mc(label, val, change, col) {
+  const sign = parseFloat(change) >= 0 ? '+' : '';
+  return `<div class="mc">
+    <div class="mc-label">${label}</div>
+    <div class="mc-val" style="${col?'color:'+col:''}">${val}</div>
+    ${change!==null&&change!==undefined?`<div class="mc-ch ${parseFloat(change)>=0?'pos':'neg'}">${sign}${change}</div>`:''}
+  </div>`;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+  if (name === 'overview' && !activeChart) {
+    const c = getC(viewId);
+    const vp = gameState.players.find(p => p.countryId === viewId);
+    setTimeout(() => buildChart(c, vp), 20);
+  }
+}
+
+function renderOverview(c, vp, isMe) {
+  const startCap = vp ? vp.gdpCapStart : (c._history?.[0] || c.gdpCap);
+  const capG = ((c.gdpCap - startCap) / startCap * 100).toFixed(1);
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px">
+    <div>
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Key indicators</div>
+      <table class="dtable">
+        <tr><td>GDP/capita growth</td><td style="color:${parseFloat(capG)>=0?'var(--green)':'var(--red)'}">${parseFloat(capG)>=0?'+':''}${capG}%</td></tr>
+        <tr><td>GDP</td><td>$${(c.gdp/1000).toFixed(2)}T</td></tr>
+        <tr><td>Net exports</td><td style="color:${c.netExports>=0?'var(--green)':'var(--red)'}">${c.netExports>=0?'+':''}$${Math.round(c.netExports).toLocaleString()}B</td></tr>
+        <tr><td>Debt/GDP</td><td style="color:${c.debt>100?'var(--red)':c.debt>60?'var(--amber)':'var(--green)'}">${c.debt.toFixed(0)}%</td></tr>
+        <tr><td>Credit rating</td><td style="color:${c.creditRating>=9?'var(--green)':c.creditRating>=7?'var(--amber)':'var(--red)'}">${c.creditLabel||'—'}</td></tr>
+        <tr><td>Unemployment</td><td style="color:${c.unemployment>15?'var(--red)':c.unemployment>8?'var(--amber)':'var(--green)'}">${(c.unemployment||0).toFixed(1)}%</td></tr>
+        <tr><td>Currency strength</td><td style="color:${c.currencyStrength<60?'var(--red)':c.currencyStrength<80?'var(--amber)':'var(--green)'}">${Math.round(c.currencyStrength||100)} (${c.currency})</td></tr>
+        <tr><td>Net FDI</td><td style="color:${(c.fdi||0)>=0?'var(--green)':'var(--red)'}">${(c.fdi||0)>=0?'+':''}$${(c.fdi||0).toFixed(1)}B</td></tr>
+      </table>
+    </div>
+    <div>
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">GDP/cap history</div>
+      <div class="hchart"><canvas id="histChart"></canvas></div>
+    </div>
+  </div>
+  <div style="margin-top:12px">
+    <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Resource endowment</div>
+    <div class="comm-grid">
+      ${COMMODITIES.map(cm=>`<div class="comm-card ${cm.cls}">
+        <div class="comm-icon">${cm.icon}</div>
+        <div class="comm-name">${cm.name}</div>
+        <div style="font-size:12px;font-family:var(--mono);margin-top:3px">${'█'.repeat(c.resources[cm.id])}${'░'.repeat(10-c.resources[cm.id])}</div>
+        <div class="comm-stock">${c.resources[cm.id]}/10</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function getCreditDescription(r){if(r>=10)return'Prime — lowest risk';if(r>=9)return'High grade — very low risk';if(r>=8)return'Upper medium — low risk';if(r>=7)return'Lower medium — some risk';if(r>=6)return'Speculative — significant risk';if(r>=5)return'Highly speculative — high risk';if(r>=4)return'Substantial risk — near default';return'In default — payments impaired';}
+function getUnemploymentLabel(u){if(u>25)return'🚨 Mass unemployment';if(u>15)return'⚠ Very high — unrest risk';if(u>10)return'High — growth drag';if(u>7)return'Elevated — above NAIRU';if(u>5)return'Moderate — near natural rate';if(u>3)return'✓ Low — healthy';return'🔥 Very tight — wage inflation';}
+
+function renderEconomics(c, vp) {
+  const creditColor = c.creditRating>=9?'var(--green)':c.creditRating>=7?'var(--amber)':c.creditRating>=5?'var(--red)':'#ff3333';
+  const fxColor = c.currencyStrength<60?'var(--red)':c.currencyStrength<80?'var(--amber)':'var(--green)';
+  const unempColor = c.unemployment>15?'var(--red)':c.unemployment>8?'var(--amber)':'var(--green)';
+  const spreadMap={10:0,9:0.2,8:0.5,7:1.0,6:2.0,5:3.5,4:5.0,3:7.0,2:10.0,1:15.0};
+  const borrowCost=(c.interest+(spreadMap[Math.round(c.creditRating)]||5)).toFixed(2);
+  return `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:4px">
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:12px">
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Credit rating</div>
+      <div style="font-size:30px;font-weight:600;font-family:var(--mono);color:${creditColor};margin-bottom:4px">${c.creditLabel||'—'}</div>
+      <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${getCreditDescription(c.creditRating)}</div>
+      <div style="font-size:10px;color:var(--text3)">Effective borrowing cost</div>
+      <div style="font-size:16px;font-weight:500;font-family:var(--mono);color:${parseFloat(borrowCost)>8?'var(--red)':parseFloat(borrowCost)>5?'var(--amber)':'var(--green)'};margin:3px 0">${borrowCost}%</div>
+      <div style="font-size:9px;color:var(--text3);margin-bottom:8px">Policy rate + credit spread</div>
+      <div style="font-size:9px;color:var(--text3);line-height:1.9">
+        ${c.debt>120?'⬇ High debt hurts rating':c.debt<40?'⬆ Low debt helps rating':'— Debt moderate'}<br>
+        ${c.inflation>8?'⬇ Inflation hurts rating':c.inflation<=3?'⬆ Stable prices help':'— Inflation OK'}<br>
+        ${c.growth>4?'⬆ Strong growth helps':c.growth<-1?'⬇ Contraction hurts':'— Growth moderate'}<br>
+        ${c.fdi<0?'⬇ Capital flight is negative':c.fdi>100?'⬆ Strong FDI helps':'— FDI neutral'}
+      </div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:12px">
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Currency (${c.currency})</div>
+      <div style="font-size:30px;font-weight:600;font-family:var(--mono);color:${fxColor};margin-bottom:4px">${Math.round(c.currencyStrength||100)}</div>
+      <div style="font-size:10px;color:var(--text2);margin-bottom:6px">Strength index (100 = 2025 base)</div>
+      <div style="height:4px;background:var(--bg);border-radius:2px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${Math.min(c.currencyStrength||100,200)/200*100}%;background:${fxColor};border-radius:2px"></div></div>
+      <table class="dtable">
+        <tr><td>FX vs USD</td><td>${c.id==='us'?'1.000':(c.fxRate||0).toFixed(c.fxRate>100?1:3)}</td></tr>
+        <tr><td>Status</td><td style="color:${fxColor}">${c.currencyStrength<40?'🚨 Crisis':c.currencyStrength<60?'⚠ Weak':c.currencyStrength<80?'Soft':'✓ Strong'}</td></tr>
+        <tr><td>Net FDI</td><td style="color:${(c.fdi||0)>=0?'var(--green)':'var(--red)'}">${(c.fdi||0)>=0?'+':''}$${(c.fdi||0).toFixed(1)}B</td></tr>
+      </table>
+      <div style="font-size:9px;color:var(--text3);margin-top:8px;line-height:1.9">
+        ${c.interest>5?'⬆ High rate attracts capital':c.interest<2?'⬇ Low rate reduces inflows':'— Rate moderate'}<br>
+        ${c.netExports>0?'⬆ Surplus strengthens FX':'⬇ Deficit weakens FX'}<br>
+        ${c.inflation>5?'⬇ Inflation erodes value':'⬆ Low inflation supports FX'}
+      </div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:12px">
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Labor market</div>
+      <div style="font-size:30px;font-weight:600;font-family:var(--mono);color:${unempColor};margin-bottom:4px">${(c.unemployment||0).toFixed(1)}%</div>
+      <div style="font-size:10px;color:var(--text2);margin-bottom:6px">Unemployment rate</div>
+      <div style="height:4px;background:var(--bg);border-radius:2px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${Math.min(c.unemployment||0,35)/35*100}%;background:${unempColor};border-radius:2px"></div></div>
+      <div style="font-size:11px;color:${unempColor};margin-bottom:8px">${getUnemploymentLabel(c.unemployment)}</div>
+      <table class="dtable">
+        <tr><td>Population</td><td>${c.pop}M</td></tr>
+        <tr><td>GDP/capita</td><td>$${Math.round(c.gdpCap).toLocaleString()}</td></tr>
+        <tr><td>Growth rate</td><td style="color:${c.growth<0?'var(--red)':c.growth>4?'var(--green)':'var(--text)'}">${c.growth.toFixed(1)}%</td></tr>
+      </table>
+      <div style="font-size:9px;color:var(--text3);margin-top:8px;line-height:1.5">Phillips curve: low unemployment → wage inflation. Okun's law: 1% GDP growth ≈ 0.4pp unemployment drop.</div>
+    </div>
+  </div>`;
+}
+
+
+
+function renderPolicy(c, isMe) {
+  if (!isMe) return `<div style="color:var(--text3);font-size:11px;padding:8px 0">Policy view for ${c.name}:</div>
+    <table class="dtable" style="margin-top:6px">
+      <tr><td>Interest rate</td><td>${c.interest.toFixed(2)}%</td></tr>
+      <tr><td>Tax rate</td><td>${c.tax}%</td></tr>
+      <tr><td>Gov. spending</td><td>${c.govSpend}%</td></tr>
+      <tr><td>Inflation</td><td>${c.inflation.toFixed(1)}%</td></tr>
+      <tr><td>GDP growth</td><td>${c.growth.toFixed(1)}%</td></tr>
+      <tr><td>Debt/GDP</td><td>${c.debt.toFixed(0)}%</td></tr>
+    </table>`;
+
+  const pi = myPolicy.interest !== undefined ? myPolicy.interest : c.interest;
+  const pt = myPolicy.tax !== undefined ? myPolicy.tax : c.tax;
+  const pg = myPolicy.govSpend !== undefined ? myPolicy.govSpend : c.govSpend;
+
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px">
+    <div>
+      <div class="sl-row">
+        <div class="sl-label">Interest rate <span id="sl_int">${pi.toFixed(2)}%</span></div>
+        <input type="range" min="0" max="25" step="0.25" value="${Math.min(pi,25)}" oninput="myPolicy.interest=+this.value;document.getElementById('sl_int').textContent=parseFloat(this.value).toFixed(2)+'%'">
+        <div class="sl-note">Lower = growth boost; higher = fights inflation</div>
+      </div>
+      <div class="sl-row">
+        <div class="sl-label">Corporate tax <span id="sl_tax">${pt}%</span></div>
+        <input type="range" min="5" max="50" step="1" value="${pt}" oninput="myPolicy.tax=+this.value;document.getElementById('sl_tax').textContent=this.value+'%'">
+        <div class="sl-note">Lower attracts FDI; higher funds services</div>
+      </div>
+      <div class="sl-row">
+        <div class="sl-label">Gov. spending (% GDP) <span id="sl_gov">${pg}%</span></div>
+        <input type="range" min="10" max="65" step="1" value="${pg}" oninput="myPolicy.govSpend=+this.value;document.getElementById('sl_gov').textContent=this.value+'%'">
+        <div class="sl-note">High spending boosts growth but adds debt</div>
+      </div>
+      <div class="sl-row">
+        <div class="sl-label">Trade openness <span id="sl_tr">${myTradeBoost>=0?'+':''}${myTradeBoost}%</span></div>
+        <input type="range" min="-5" max="5" step="1" value="${myTradeBoost}" oninput="myTradeBoost=+this.value;document.getElementById('sl_tr').textContent=(this.value>=0?'+':'')+this.value+'%'">
+        <div class="sl-note">Positive = open markets; negative = protectionism</div>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Debt monitor</div>
+      <div style="font-size:15px;font-weight:500;color:${c.debt>100?'var(--red)':c.debt>60?'var(--amber)':'var(--green)'}">${c.debt.toFixed(0)}% of GDP</div>
+      <div class="debt-bar-bg"><div class="debt-bar-fill" style="width:${Math.min(c.debt,150)/150*100}%;background:${c.debt>100?'var(--red)':c.debt>60?'var(--amber)':'var(--green)'}"></div></div>
+      <div class="sl-note" style="margin-top:6px">${c.debt>130?'⚠ Critical debt level':c.debt>80?'Elevated debt':'Healthy'}</div>
+    </div>
+  </div>`;
+}
+
+function renderCommodities(c, vp, isMe) {
+  const inv = vp ? vp.inventory : {};
+  return `<div class="comm-grid" style="margin-top:4px">
+    ${COMMODITIES.map(cm => {
+      const price = gameState.commodityPrices[cm.id];
+      const chg = ((price - cm.basePrice) / cm.basePrice * 100).toFixed(1);
+      const stock = c._inv ? c._inv[cm.id] : c.resources[cm.id] * 10;
+      return `<div class="comm-card ${cm.cls}">
+        <div class="comm-trend ${chg>=0?'up':'down'}">${chg>=0?'▲':'▼'}${Math.abs(chg)}%</div>
+        <div class="comm-icon">${cm.icon}</div>
+        <div class="comm-name">${cm.name}</div>
+        <div class="comm-price">$${Math.round(price).toLocaleString()}</div>
+        <div class="comm-stock">per ${cm.unit}</div>
+        <div class="comm-stock" style="margin-top:3px">Stock: ${Math.round(stock||0)} units</div>
+        <div class="comm-stock">Endowment: ${c.resources[cm.id]}/10</div>
+      </div>`;
+    }).join('')}
+  </div>
+  ${isMe ? `<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;gap:16px;font-size:11px;flex-wrap:wrap">
+    <span>💰 Budget: <strong style="font-family:var(--mono)">$${vp.money.toFixed(1)}B</strong></span>
+    ${COMMODITIES.map(cm=>`<span>${cm.icon} ${cm.name}: <strong style="font-family:var(--mono)">${vp.inventory[cm.id]||0} units</strong></span>`).join('')}
+  </div>` : ''}`;
+}
+
+function renderMarket(isMe) {
+  const me = myPlayer();
+  const myOffers = gameState.marketOffers.filter(o => o.sellerSocketId === mySocketId);
+  const othersOffers = gameState.marketOffers.filter(o => o.sellerSocketId !== mySocketId);
+
+  return `<div style="margin-top:4px">
+    <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Available offers</div>
+    ${othersOffers.length === 0
+      ? '<div style="color:var(--text3);font-size:11px;padding:6px 0">No offers on the market yet.</div>'
+      : othersOffers.map(o => {
+          const cm = COMMODITIES.find(x => x.id === o.comm);
+          return `<div class="market-offer">
+            <span class="offer-flag">${o.sellerFlag}</span>
+            <div class="offer-info">
+              <div class="offer-title">${o.sellerName} · ${cm.icon} ${cm.name}</div>
+              <div class="offer-detail">${o.volume} ${cm.unit}s · Market: $${Math.round(gameState.commodityPrices[o.comm]).toLocaleString()}/unit</div>
+            </div>
+            <div class="offer-price">$${o.price.toLocaleString()}/unit</div>
+            ${isMe ? `<button class="btn-success" onclick="openNeg(${JSON.stringify(o).replace(/"/g,'&quot;')})">Negotiate</button>` : ''}
+          </div>`;
+        }).join('')}
+
+    ${isMe ? `
+    <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px">Post a sell offer</div>
+    <div class="offer-form">
+      <div class="form-row-inline">
+        <div class="form-group-sm">
+          <div class="form-label-sm">Commodity</div>
+          <select class="form-select-sm" id="offerComm" onchange="updateOfferPrice()">
+            ${COMMODITIES.map(cm=>`<option value="${cm.id}">${cm.icon} ${cm.name} (stock: ${Math.round(getC(me.countryId)._inv?.[cm.id]||0)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group-sm">
+          <div class="form-label-sm">Volume</div>
+          <input type="number" class="form-input-sm" id="offerVol" value="10" min="1">
+        </div>
+        <div class="form-group-sm">
+          <div class="form-label-sm">Price/unit</div>
+          <input type="number" class="form-input-sm" id="offerPrice" value="${Math.round(gameState.commodityPrices['energy'])}">
+        </div>
+        <button class="btn-sm" onclick="postOffer()">Post offer</button>
+      </div>
+      <div style="font-size:9px;color:var(--text3)">Market prices: ${COMMODITIES.map(cm=>`${cm.icon} $${Math.round(gameState.commodityPrices[cm.id]).toLocaleString()}`).join(' · ')}</div>
+    </div>
+
+    ${myOffers.length > 0 ? `<div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px">Your active offers</div>
+    ${myOffers.map(o => {
+      const cm = COMMODITIES.find(x => x.id === o.comm);
+      return `<div class="market-offer">
+        <span class="offer-flag">${o.sellerFlag}</span>
+        <div class="offer-info"><div class="offer-title">${cm.icon} ${cm.name} · ${o.volume} units · $${o.price.toLocaleString()}/unit</div></div>
+        <button class="btn-danger" onclick="cancelOffer('${o.id}')">Cancel</button>
+      </div>`;
+    }).join('')}` : ''}
+
+    ${gameState.completedDeals.filter(d => d.buyerSocketId === mySocketId || d.sellerSocketId === mySocketId).length > 0
+      ? `<div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px">Your completed deals</div>
+        ${gameState.completedDeals.filter(d => d.buyerSocketId === mySocketId || d.sellerSocketId === mySocketId).slice(-5).map(d => {
+          const cm = COMMODITIES.find(x => x.id === d.comm);
+          const isBuyer = d.buyerSocketId === mySocketId;
+          return `<div class="market-offer">
+            <span>${isBuyer?'📥':'📤'}</span>
+            <div class="offer-info">
+              <div class="offer-title">${isBuyer?'Bought':'Sold'} ${cm.icon} ${cm.name} · ${d.volume} units</div>
+              <div class="offer-detail">${isBuyer?'From':'To'} ${isBuyer?d.sellerName:d.buyerName} · $${d.price.toLocaleString()}/unit</div>
+            </div>
+            <div class="offer-price" style="color:${isBuyer?'var(--red)':'var(--green)'}">${isBuyer?'-':'+'}$${(d.price*d.volume).toFixed(1)}B</div>
+          </div>`;
+        }).join('')}`
+      : ''}
+    ` : '<div style="color:var(--text3);font-size:11px">You can only trade on your own turn.</div>'}
+  </div>`;
+}
+
+function renderLog() {
+  const evs = (gameState.eventLog || []).slice(-20).reverse();
+  if (!evs.length) return '<div style="color:var(--text3);font-size:11px;padding:8px 0">No events yet.</div>';
+  return `<div style="max-height:200px;overflow-y:auto">
+    ${evs.map(e=>`<div style="padding:5px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;font-size:11px">
+      <span style="font-family:var(--mono);font-size:9px;color:var(--text3);white-space:nowrap;padding-top:1px;min-width:50px">${e.quarter}</span>
+      <span style="color:var(--text2)">${e.text}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+function buildChart(c, vp) {
+  const ctx = document.getElementById('histChart');
+  if (!ctx) return;
+  const hist = vp ? vp.history : (c._history || [c.gdpCap]);
+  const labels = hist.map((_, i) => i === 0 ? 'Start' : `T${i}`);
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+  activeChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [{ data: hist, borderColor: '#3b82f6', borderWidth: 2, pointRadius: 2, pointBackgroundColor: '#3b82f6', tension: 0.35, fill: { target: 'origin', above: 'rgba(59,130,246,0.07)' } }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: v => '$' + Math.round(v.parsed.y).toLocaleString() } } }, scales: { x: { ticks: { font: { size: 9 }, color: '#4a5568', maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,0.04)' } }, y: { ticks: { font: { size: 9 }, color: '#4a5568', callback: v => '$' + Math.round(v / 1000) + 'k' }, grid: { color: 'rgba(255,255,255,0.04)' } } } }
+  });
+}
+
+// ════════════════════════════════════════════
+// TRADE ACTIONS
+// ════════════════════════════════════════════
+function updateOfferPrice() {
+  const comm = document.getElementById('offerComm').value;
+  document.getElementById('offerPrice').value = Math.round(gameState.commodityPrices[comm]);
+}
+
+function postOffer() {
+  const comm = document.getElementById('offerComm').value;
+  const volume = parseInt(document.getElementById('offerVol').value) || 1;
+  const price = parseFloat(document.getElementById('offerPrice').value);
+  socket.emit('postOffer', { comm, volume, price }, (res) => {
+    if (!res.success) alert(res.error);
+  });
+}
+
+function cancelOffer(offerId) {
+  socket.emit('cancelOffer', { offerId }, () => {});
+}
+
+function openNeg(offer) {
+  negOffer = offer;
+  const cm = COMMODITIES.find(x => x.id === offer.comm);
+  document.getElementById('negTitle').textContent = 'Negotiate with ' + offer.sellerName;
+  document.getElementById('negSub').textContent = `${offer.sellerFlag} ${offer.sellerName} is selling ${cm.icon} ${cm.name}. You can propose a different price or volume.`;
+  document.getElementById('negComm').textContent = cm.icon + ' ' + cm.name;
+  document.getElementById('negBase').textContent = '$' + Math.round(gameState.commodityPrices[offer.comm]).toLocaleString() + ' per ' + cm.unit;
+  document.getElementById('negPrice').value = offer.price;
+  document.getElementById('negVol').value = offer.volume;
+  updateNegTotal();
+  document.getElementById('negPrice').oninput = updateNegTotal;
+  document.getElementById('negVol').oninput = updateNegTotal;
+  document.getElementById('negModal').classList.add('active');
+}
+
+function updateNegTotal() {
+  const price = parseFloat(document.getElementById('negPrice').value) || 0;
+  const vol = parseInt(document.getElementById('negVol').value) || 0;
+  const total = (price * vol).toFixed(1);
+  const me = myPlayer();
+  const affordable = me && me.money >= parseFloat(total);
+  document.getElementById('negTotal').innerHTML = `Total: <strong style="font-family:var(--mono);color:${affordable?'var(--green)':'var(--red)'}">$${parseFloat(total).toLocaleString()}B</strong> · Budget: $${me?me.money.toFixed(1):'?'}B`;
+}
+
+function closeNeg() {
+  document.getElementById('negModal').classList.remove('active');
+  negOffer = null;
+}
+
+function sendProposal() {
+  if (!negOffer) return;
+  const price = parseFloat(document.getElementById('negPrice').value);
+  const vol = parseInt(document.getElementById('negVol').value);
+  socket.emit('proposeTrade', { offerId: negOffer.id, proposedPrice: price, proposedVolume: vol });
+  closeNeg();
+  appendSystemChat(`⏳ Proposal sent to ${negOffer.sellerName}. Waiting for response…`, '#gameChat');
+}
+
+function acceptProposal() {
+  if (!incomingProposal) return;
+  socket.emit('respondTrade', {
+    offerId: incomingProposal.offerId,
+    buyerSocketId: incomingProposal.buyerSocketId,
+    proposedPrice: incomingProposal.proposedPrice,
+    proposedVolume: incomingProposal.proposedVolume,
+    accepted: true,
+  });
+  document.getElementById('proposalModal').classList.remove('active');
+  incomingProposal = null;
+}
+
+function rejectProposal() {
+  if (!incomingProposal) return;
+  socket.emit('respondTrade', {
+    offerId: incomingProposal.offerId,
+    buyerSocketId: incomingProposal.buyerSocketId,
+    proposedPrice: incomingProposal.proposedPrice,
+    proposedVolume: incomingProposal.proposedVolume,
+    accepted: false,
+  });
+  document.getElementById('proposalModal').classList.remove('active');
+  incomingProposal = null;
+}
+
+// ════════════════════════════════════════════
+// SUBMIT TURN
+// ════════════════════════════════════════════
+function submitTurn() {
+  const me = myPlayer();
+  if (!me) return;
+  const c = getC(me.countryId);
+  const policy = {
+    interest: myPolicy.interest !== undefined ? myPolicy.interest : c.interest,
+    tax: myPolicy.tax !== undefined ? myPolicy.tax : c.tax,
+    govSpend: myPolicy.govSpend !== undefined ? myPolicy.govSpend : c.govSpend,
+  };
+  socket.emit('submitTurn', { policy, tradeBoost: myTradeBoost });
+  document.getElementById('myReadyBadge').style.display = '';
+  document.getElementById('endTurnBtn').style.display = 'none';
+  appendSystemChat('✓ Your turn submitted. Waiting for others…', '#gameChat');
+}
+
+// ════════════════════════════════════════════
+// END SCREEN
+// ════════════════════════════════════════════
+function showEndScreen() {
+  if (!gameState) return;
+  const sorted = [...gameState.players].sort((a, b) => {
+    const ac = getC(a.countryId), bc2 = getC(b.countryId);
+    if (!ac || !bc2) return 0;
+    return ((bc2.gdpCap - b.gdpCapStart) / b.gdpCapStart) - ((ac.gdpCap - a.gdpCapStart) / a.gdpCapStart);
+  });
+  const cls = ['gold', '', ''];
+  const medals = ['🥇', '🥈', '🥉'];
+  document.getElementById('endGrid').innerHTML = sorted.map((p, i) => {
+    const c = getC(p.countryId);
+    if (!c) return '';
+    const pct = ((c.gdpCap - p.gdpCapStart) / p.gdpCapStart * 100).toFixed(1);
+    return `<div class="end-place ${cls[i]||''}">
+      <div>${medals[i]||''}${c.flag}</div>
+      <div style="font-size:11px;color:var(--text2);margin-top:4px">${p.name}<br>${c.name}</div>
+      <div style="font-size:12px;font-family:var(--mono);font-weight:500;margin-top:3px;color:${pct>=0?'var(--green)':'var(--red)'}">${pct>=0?'+':''}${pct}%</div>
+    </div>`;
+  }).join('');
+  const winner = sorted[0];
+  const wc = getC(winner.countryId);
+  document.getElementById('endTitle').textContent = winner.name + ' wins!';
+  document.getElementById('endBody').textContent = `${wc?.flag} ${wc?.name} achieved the highest real GDP per capita growth. ${gameState.completedDeals.length} trade deals completed across all players.`;
+  document.getElementById('endScreen').classList.add('active');
+}
+
+function sendGameChat() {
+  const input = document.getElementById('gameChatText');
+  const text = input.value.trim();
+  if (!text) return;
+  socket.emit('chat', { text });
+  input.value = '';
+}
+</script>
+</body>
+</html>
